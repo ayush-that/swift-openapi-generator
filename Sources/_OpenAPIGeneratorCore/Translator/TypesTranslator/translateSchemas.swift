@@ -61,7 +61,7 @@ extension TypesFileTranslator {
             try translateSchema(
                 componentKey: key,
                 schema: value,
-                isMultipartContent: multipartSchemaNames.contains(key)
+                isMultipartContent: multipartSchemaNames.contains(key) && !sharedMultipartSchemaNames.contains(key)
             )
         }
         try emitDuplicateTypeNameDiagnostic(in: decls)

@@ -13,6 +13,7 @@
 //===----------------------------------------------------------------------===//
 import XCTest
 import OpenAPIKit
+import Yams
 @testable import _OpenAPIGeneratorCore
 
 class Test_MultipartContentInspector: Test_Core {
@@ -71,6 +72,77 @@ class Test_MultipartContentInspector: Test_Core {
             source: .infer(.primitive),
             repetition: .single,
             schemaOut: .string(contentEncoding: .binary)
+        )
+    }
+
+    func testSchemaNamesSharedWithMultipart() throws {
+        /// Checks whether `Shared`, always used as a multipart request body, is detected as also used elsewhere.
+        func _test(
+            multipart: String = "{ schema: { $ref: '#/components/schemas/Shared' } }",
+            json: String = "{}",
+            schemas: String = "Other: { type: string }",
+            isShared: Bool,
+            file: StaticString = #filePath,
+            line: UInt = #line
+        ) throws {
+            let document = try YAMLDecoder()
+                .decode(
+                    OpenAPI.Document.self,
+                    from: """
+                        openapi: 3.1.0
+                        info: { title: Test, version: 1.0.0 }
+                        paths:
+                          /multipart:
+                            post:
+                              requestBody:
+                                required: true
+                                content:
+                                  multipart/form-data: { schema: { $ref: '#/components/schemas/Shared' } }
+                              responses: { default: { description: Response } }
+                          /other:
+                            post:
+                              requestBody:
+                                required: true
+                                content:
+                                  multipart/form-data: \(multipart)
+                              responses:
+                                default:
+                                  description: Response
+                                  content:
+                                    application/json: \(json)
+                        components:
+                          schemas:
+                            Shared: { type: object, properties: { name: { type: string } } }
+                            \(schemas)
+                        """
+                )
+            let translator = makeTypesTranslator(components: document.components)
+            let names = try translator.parseSchemaNamesSharedWithMultipart(paths: document.paths)
+            XCTAssertEqual(names, isShared ? ["Shared"] : [], file: file, line: line)
+        }
+        let sharedRef = "{ $ref: '#/components/schemas/Shared' }"
+        let otherRef = "{ $ref: '#/components/schemas/Other' }"
+
+        // Only used as a multipart body.
+        try _test(isShared: false)
+        // Used directly, in an array, and nested in an inline schema.
+        try _test(json: "{ schema: \(sharedRef) }", isShared: true)
+        try _test(json: "{ schema: { type: array, items: \(sharedRef) } }", isShared: true)
+        try _test(json: "{ schema: { type: object, properties: { nested: \(sharedRef) } } }", isShared: true)
+        try _test(json: "{ schema: { type: object, additionalProperties: \(sharedRef) } }", isShared: true)
+        // Used through another component schema.
+        try _test(json: "{ schema: \(otherRef) }", schemas: "Other: \(sharedRef)", isShared: true)
+        // Used by a component schema that isn't used by any operation, but is still generated.
+        try _test(schemas: "Other: { allOf: [\(sharedRef)] }", isShared: true)
+        // An unused typealias compiles without the schema being Codable.
+        try _test(schemas: "Other: \(sharedRef)", isShared: false)
+        try _test(schemas: "Other: { type: array, items: \(sharedRef) }", isShared: false)
+        // Used as the JSON body of a part, but not when the part is raw bytes.
+        let partSchema = "schema: { type: object, properties: { part: \(sharedRef) } }"
+        try _test(multipart: "{ \(partSchema) }", isShared: true)
+        try _test(
+            multipart: "{ \(partSchema), encoding: { part: { contentType: application/octet-stream } } }",
+            isShared: false
         )
     }
 }

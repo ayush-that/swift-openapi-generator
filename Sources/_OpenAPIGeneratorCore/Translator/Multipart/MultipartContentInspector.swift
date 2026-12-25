@@ -406,4 +406,85 @@ extension FileTranslator {
         }
         return refs
     }
+
+    /// Parses the names of component schemas used both as the root of a multipart body and in another place,
+    /// such as a JSON body, a parameter, or a property of another schema.
+    ///
+    /// These schemas must be generated as Codable types, so they can't also represent the multipart parts.
+    /// - Parameter paths: The paths section of the OpenAPI document.
+    /// - Returns: A set of component keys of the shared schemas.
+    /// - Throws: An error if a reference cannot be followed.
+    func parseSchemaNamesSharedWithMultipart(paths: OpenAPI.PathItem.Map) throws -> Set<OpenAPI.ComponentKey> {
+        let multipartSchemaNames = try parseSchemaNamesUsedInMultipart(paths: paths, components: components)
+        guard !multipartSchemaNames.isEmpty else { return [] }
+        var codableSchemaNames: Set<OpenAPI.ComponentKey> = []
+
+        /// Collects the component schemas that must be Codable for the provided schema to compile.
+        /// - Parameters:
+        ///   - schema: The schema to visit.
+        ///   - isEncoded: Whether a value of the schema itself is encoded or decoded. If `false`, a reference or
+        ///     an array is only a typealias, which doesn't require the referenced type to be Codable.
+        func visitSchema(_ schema: JSONSchema, isEncoded: Bool) throws {
+            var referenceStack = ReferenceStack.empty
+            guard case .supported = try isSchemaSupported(schema, referenceStack: &referenceStack) else { return }
+            switch schema.value {
+            case .reference(let ref, _):
+                guard isEncoded, let name = ref.name, let componentKey = OpenAPI.ComponentKey(rawValue: name),
+                    codableSchemaNames.insert(componentKey).inserted, config.typeOverrides.schemas[name] == nil
+                else { return }
+                try visitSchema(components.assumeLookupOnce(ref), isEncoded: true)
+            case .array(_, let context): if let items = context.items { try visitSchema(items, isEncoded: isEncoded) }
+            case .object(_, let context):
+                for property in context.properties.values { try visitSchema(property, isEncoded: true) }
+                if case .b(let schema) = context.additionalProperties { try visitSchema(schema, isEncoded: true) }
+            case .all(of: let schemas, _), .any(of: let schemas, _), .one(of: let schemas, _):
+                for schema in schemas { try visitSchema(schema, isEncoded: true) }
+            case .null, .boolean, .number, .integer, .string, .not, .fragment: break
+            }
+        }
+        func visitHeaders(_ headers: OpenAPI.Header.Map?, inParent parent: TypeName) throws {
+            for header in try typedResponseHeaders(from: headers, inParent: parent) {
+                try visitSchema(header.schema.flattenToJsonSchema(), isEncoded: true)
+            }
+        }
+        func visitContents(_ contents: [TypedSchemaContent]) throws {
+            for content in contents {
+                guard content.content.contentType.isMultipart else {
+                    if let schema = content.content.schema {
+                        try visitSchema(schema.flattenToJsonSchema(), isEncoded: true)
+                    }
+                    continue
+                }
+                for part in try parseMultipartContent(content)?.parts ?? [] {
+                    switch part {
+                    case .documentedTyped(let part):
+                        try visitSchema(part.schema, isEncoded: true)
+                        try visitHeaders(part.headers, inParent: part.typeName)
+                    case .otherDynamicallyNamed(let part): try visitSchema(part.schema, isEncoded: true)
+                    case .otherRaw, .undocumented: break
+                    }
+                }
+            }
+        }
+
+        for operation in try OperationDescription.all(from: paths, in: components, context: context) {
+            for parameter in try typedParameters(from: operation) {
+                try visitSchema(parameter.schema.flattenToJsonSchema(), isEncoded: true)
+            }
+            if let requestBody = try typedRequestBody(in: operation) { try visitContents(requestBody.contents) }
+            for outcome in operation.responseOutcomes {
+                let typedResponse = try typedResponse(from: outcome, operation: operation)
+                let response = typedResponse.response
+                let typeName = typedResponse.typeUsage.typeName
+                try visitHeaders(response.headers, inParent: typeName)
+                try visitContents(supportedTypedContents(response.content, isRequired: true, inParent: typeName))
+            }
+        }
+        // All component schemas are generated, even the ones not used by any operation.
+        for (key, schema) in components.schemas
+        where !multipartSchemaNames.contains(key) && config.typeOverrides.schemas[key.rawValue] == nil {
+            try visitSchema(schema, isEncoded: false)
+        }
+        return codableSchemaNames.intersection(multipartSchemaNames)
+    }
 }

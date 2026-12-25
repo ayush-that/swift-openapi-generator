@@ -36,6 +36,13 @@ protocol FileTranslator {
     /// and other reusable objects.
     var components: OpenAPI.Components { get }
 
+    /// The names of component schemas used both as the root of a multipart
+    /// body and in another place, such as a JSON body.
+    ///
+    /// The component itself is generated as a Codable type, and the multipart
+    /// type is generated inline in each multipart body that uses the schema.
+    var sharedMultipartSchemaNames: Set<OpenAPI.ComponentKey> { get }
+
     /// Translates the specified OpenAPI document to the Swift file
     /// requested by the generator mode.
     /// - Parameter parsedOpenAPI: The OpenAPI document.
@@ -81,7 +88,10 @@ extension FileTranslator {
             upstream: safeNameGenerator,
             overrides: config.nameOverrides
         )
-        return TranslatorContext(safeNameGenerator: overridingGenerator)
+        return TranslatorContext(
+            safeNameGenerator: overridingGenerator,
+            sharedMultipartSchemaNames: sharedMultipartSchemaNames
+        )
     }
 
     /// Creates a top comment that includes the default "do not modify" comment
@@ -121,4 +131,8 @@ struct TranslatorContext {
 
     /// A type that generates safe names for use as Swift identifiers.
     var safeNameGenerator: any SafeNameGenerator
+
+    /// The names of component schemas used both as the root of a multipart
+    /// body and in another place, such as a JSON body.
+    var sharedMultipartSchemaNames: Set<OpenAPI.ComponentKey> = []
 }

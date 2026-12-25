@@ -52,6 +52,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /pets/multipart-typed`.
     /// - Remark: Generated from `#/paths//pets/multipart-typed/post(multipartUploadTyped)`.
     func multipartUploadTyped(_ input: Operations.MultipartUploadTyped.Input) async throws -> Operations.MultipartUploadTyped.Output
+    /// - Remark: HTTP `POST /pets/profile`.
+    /// - Remark: Generated from `#/paths//pets/profile/post(uploadPetProfile)`.
+    func uploadPetProfile(_ input: Operations.UploadPetProfile.Input) async throws -> Operations.UploadPetProfile.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -146,6 +149,11 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//pets/multipart-typed/post(multipartUploadTyped)`.
     public func multipartUploadTyped(body: Components.RequestBodies.MultipartUploadTypedRequest) async throws -> Operations.MultipartUploadTyped.Output {
         try await multipartUploadTyped(Operations.MultipartUploadTyped.Input(body: body))
+    }
+    /// - Remark: HTTP `POST /pets/profile`.
+    /// - Remark: Generated from `#/paths//pets/profile/post(uploadPetProfile)`.
+    public func uploadPetProfile(body: Operations.UploadPetProfile.Input.Body) async throws -> Operations.UploadPetProfile.Output {
+        try await uploadPetProfile(Operations.UploadPetProfile.Input(body: body))
     }
 }
 

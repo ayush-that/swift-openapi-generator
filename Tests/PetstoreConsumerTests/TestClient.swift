@@ -94,6 +94,14 @@ struct TestClient: APIProtocol {
         guard let block = multipartUploadTypedBlock else { throw UnspecifiedBlockError() }
         return try await block(input)
     }
+    typealias UploadPetProfileSignature =
+        @Sendable (Operations.UploadPetProfile.Input) async throws -> Operations.UploadPetProfile.Output
+    var uploadPetProfileBlock: UploadPetProfileSignature?
+    func uploadPetProfile(_ input: Operations.UploadPetProfile.Input) async throws -> Operations.UploadPetProfile.Output
+    {
+        guard let block = uploadPetProfileBlock else { throw UnspecifiedBlockError() }
+        return try await block(input)
+    }
 }
 
 struct UnspecifiedBlockError: Swift.Error, LocalizedError, CustomStringConvertible {

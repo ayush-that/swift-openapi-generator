@@ -131,4 +131,26 @@ class Test_translateSchemas: Test_Core {
         XCTAssertEqual(nestedNames, ["A.TPayload", "B.TPayload"])
         XCTAssertTrue(collector.diagnostics.isEmpty)
     }
+
+    func testNonObjectSchemaSharedWithMultipartIsGenerated() throws {
+        // Only objects are supported as multipart bodies, but the JSON body still needs the type.
+        let schemas: OpenAPI.ComponentDictionary<JSONSchema> = [
+            "Shared": .one(of: .object(properties: ["a": .string]), .object(properties: ["b": .string]))
+        ]
+        let content: OpenAPI.Content = .init(schemaReference: .component(named: "Shared"))
+        let operation = OpenAPI.Operation(
+            requestBody: .init(content: [.json: .b(content), .multipartForm: .b(content)]),
+            responses: [:]
+        )
+        let paths: OpenAPI.PathItem.Map = ["/foo": .b(.init(post: operation))]
+        var translator = makeTranslator(components: .init(schemas: schemas))
+        translator.sharedMultipartSchemaNames = try translator.parseSchemaNamesSharedWithMultipart(paths: paths)
+
+        let declaration = try translator.translateSchemas(schemas, multipartSchemaNames: ["Shared"])
+
+        guard case .enum(let schemasNamespace) = declaration.strippingTopComment else {
+            return XCTFail("Expected the Components.Schemas namespace")
+        }
+        XCTAssertEqual(schemasNamespace.members.compactMap(\.name), ["Shared"])
+    }
 }

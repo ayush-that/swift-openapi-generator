@@ -25,6 +25,7 @@ struct ServerFileTranslator: FileTranslator {
     var config: Config
     var diagnostics: any DiagnosticCollector
     var components: OpenAPI.Components
+    var sharedMultipartSchemaNames: Set<OpenAPI.ComponentKey> = []
 
     func translateFile(parsedOpenAPI: ParsedOpenAPIRepresentation) throws -> StructuredSwiftRepresentation {
 

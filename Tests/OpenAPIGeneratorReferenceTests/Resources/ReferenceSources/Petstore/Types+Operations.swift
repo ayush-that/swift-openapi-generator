@@ -1413,4 +1413,110 @@ public enum Operations {
             case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
         }
     }
+    /// - Remark: HTTP `POST /pets/profile`.
+    /// - Remark: Generated from `#/paths//pets/profile/post(uploadPetProfile)`.
+    public enum UploadPetProfile {
+        public static let id: Swift.String = "uploadPetProfile"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.PetProfile)
+                /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/multipartForm`.
+                @frozen public enum MultipartFormPayload: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/multipartForm/pet`.
+                    public struct PetPayload: Sendable, Hashable {
+                        public var body: Components.Schemas.Pet
+                        /// Creates a new `PetPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - body:
+                        public init(body: Components.Schemas.Pet) {
+                            self.body = body
+                        }
+                    }
+                    case pet(OpenAPIRuntime.MultipartPart<Operations.UploadPetProfile.Input.Body.MultipartFormPayload.PetPayload>)
+                    /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/multipartForm/owner`.
+                    public struct OwnerPayload: Sendable, Hashable {
+                        /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/multipartForm/owner/content/body`.
+                        public struct BodyPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/multipartForm/owner/content/body/name`.
+                            public var name: Swift.String
+                            /// Creates a new `BodyPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - name:
+                            public init(name: Swift.String) {
+                                self.name = name
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case name
+                            }
+                        }
+                        public var body: Operations.UploadPetProfile.Input.Body.MultipartFormPayload.OwnerPayload.BodyPayload
+                        /// Creates a new `OwnerPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - body:
+                        public init(body: Operations.UploadPetProfile.Input.Body.MultipartFormPayload.OwnerPayload.BodyPayload) {
+                            self.body = body
+                        }
+                    }
+                    case owner(OpenAPIRuntime.MultipartPart<Operations.UploadPetProfile.Input.Body.MultipartFormPayload.OwnerPayload>)
+                    case undocumented(OpenAPIRuntime.MultipartRawPart)
+                }
+                /// - Remark: Generated from `#/paths/pets/profile/POST/requestBody/content/multipart\/form-data`.
+                case multipartForm(OpenAPIRuntime.MultipartBody<Operations.UploadPetProfile.Input.Body.MultipartFormPayload>)
+            }
+            public var body: Operations.UploadPetProfile.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - body:
+            public init(body: Operations.UploadPetProfile.Input.Body) {
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Successfully uploaded the profile.
+            ///
+            /// - Remark: Generated from `#/paths//pets/profile/post(uploadPetProfile)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.UploadPetProfile.Output.NoContent)
+            /// Successfully uploaded the profile.
+            ///
+            /// - Remark: Generated from `#/paths//pets/profile/post(uploadPetProfile)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.UploadPetProfile.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+    }
 }

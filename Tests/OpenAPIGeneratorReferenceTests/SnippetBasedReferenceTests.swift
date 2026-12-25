@@ -4831,6 +4831,208 @@ final class SnippetBasedReferenceTests: XCTestCase {
         )
     }
 
+    func testRequestMultipartBodyReferencedSchemaAlsoUsedInJSON() throws {
+        try self.assertRequestInTypesClientServerTranslation(
+            """
+            /foo:
+              post:
+                requestBody:
+                  required: true
+                  content:
+                    application/json:
+                      schema:
+                        $ref: '#/components/schemas/Multipet'
+                    multipart/form-data:
+                      schema:
+                        $ref: '#/components/schemas/Multipet'
+                responses:
+                  default:
+                    description: Response
+            """,
+            """
+            schemas:
+              Multipet:
+                type: object
+                properties:
+                  info:
+                    $ref: '#/components/schemas/Info'
+                required:
+                  - info
+              Info:
+                type: object
+                properties:
+                  name:
+                    type: string
+            """,
+            input: """
+                public struct Input: Sendable, Hashable {
+                    @frozen public enum Body: Sendable, Hashable {
+                        case json(Components.Schemas.Multipet)
+                        @frozen public enum multipartFormPayload: Sendable, Hashable {
+                            public struct infoPayload: Sendable, Hashable {
+                                public var body: Components.Schemas.Info
+                                public init(body: Components.Schemas.Info) {
+                                    self.body = body
+                                }
+                            }
+                            case info(OpenAPIRuntime.MultipartPart<Operations.post_sol_foo.Input.Body.multipartFormPayload.infoPayload>)
+                            case undocumented(OpenAPIRuntime.MultipartRawPart)
+                        }
+                        case multipartForm(OpenAPIRuntime.MultipartBody<Operations.post_sol_foo.Input.Body.multipartFormPayload>)
+                    }
+                    public var body: Operations.post_sol_foo.Input.Body
+                    public init(body: Operations.post_sol_foo.Input.Body) {
+                        self.body = body
+                    }
+                }
+                """,
+            schemas: """
+                public enum Schemas {
+                    public struct Multipet: Codable, Hashable, Sendable {
+                        public var info: Components.Schemas.Info
+                        public init(info: Components.Schemas.Info) {
+                            self.info = info
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case info
+                        }
+                    }
+                    public struct Info: Codable, Hashable, Sendable {
+                        public var name: Swift.String?
+                        public init(name: Swift.String? = nil) {
+                            self.name = name
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case name
+                        }
+                    }
+                }
+                """,
+            client: """
+                { input in
+                    let path = try converter.renderedPath(
+                        template: "/foo",
+                        parameters: []
+                    )
+                    var request: HTTPTypes.HTTPRequest = .init(
+                        soar_path: path,
+                        method: .post
+                    )
+                    suppressMutabilityWarning(&request)
+                    let body: OpenAPIRuntime.HTTPBody?
+                    switch input.body {
+                    case let .json(value):
+                        body = try converter.setRequiredRequestBodyAsJSON(
+                            value,
+                            headerFields: &request.headerFields,
+                            contentType: "application/json; charset=utf-8"
+                        )
+                    case let .multipartForm(value):
+                        body = try converter.setRequiredRequestBodyAsMultipart(
+                            value,
+                            headerFields: &request.headerFields,
+                            contentType: "multipart/form-data",
+                            allowsUnknownParts: true,
+                            requiredExactlyOncePartNames: [
+                                "info"
+                            ],
+                            requiredAtLeastOncePartNames: [],
+                            atMostOncePartNames: [],
+                            zeroOrMoreTimesPartNames: [],
+                            encoding: { part in
+                                switch part {
+                                case let .info(wrapped):
+                                    var headerFields: HTTPTypes.HTTPFields = .init()
+                                    let value = wrapped.payload
+                                    let body = try converter.setRequiredRequestBodyAsJSON(
+                                        value.body,
+                                        headerFields: &headerFields,
+                                        contentType: "application/json; charset=utf-8"
+                                    )
+                                    return .init(
+                                        name: "info",
+                                        filename: wrapped.filename,
+                                        headerFields: headerFields,
+                                        body: body
+                                    )
+                                case let .undocumented(value):
+                                    return value
+                                }
+                            }
+                        )
+                    }
+                    return (request, body)
+                }
+                """,
+            server: """
+                { request, requestBody, metadata in
+                    let contentType = converter.extractContentTypeIfPresent(in: request.headerFields)
+                    let body: Operations.post_sol_foo.Input.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json",
+                            "multipart/form-data"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getRequiredRequestBodyAsJSON(
+                            Components.Schemas.Multipet.self,
+                            from: requestBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    case "multipart/form-data":
+                        body = try converter.getRequiredRequestBodyAsMultipart(
+                            OpenAPIRuntime.MultipartBody<Operations.post_sol_foo.Input.Body.multipartFormPayload>.self,
+                            from: requestBody,
+                            transforming: { value in
+                                .multipartForm(value)
+                            },
+                            boundary: contentType.requiredBoundary(),
+                            allowsUnknownParts: true,
+                            requiredExactlyOncePartNames: [
+                                "info"
+                            ],
+                            requiredAtLeastOncePartNames: [],
+                            atMostOncePartNames: [],
+                            zeroOrMoreTimesPartNames: [],
+                            decoding: { part in
+                                let headerFields = part.headerFields
+                                let (name, filename) = try converter.extractContentDispositionNameAndFilename(in: headerFields)
+                                switch name {
+                                case "info":
+                                    try converter.verifyContentTypeIfPresent(
+                                        in: headerFields,
+                                        matches: "application/json"
+                                    )
+                                    let body = try await converter.getRequiredRequestBodyAsJSON(
+                                        Components.Schemas.Info.self,
+                                        from: part.body,
+                                        transforming: {
+                                            $0
+                                        }
+                                    )
+                                    return .info(.init(
+                                        payload: .init(body: body),
+                                        filename: filename
+                                    ))
+                                default:
+                                    return .undocumented(part)
+                                }
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return Operations.post_sol_foo.Input(body: body)
+                }
+                """
+        )
+    }
+
     func testRequestMultipartBodyReferencedSchemaWithEncoding() throws {
         try self.assertRequestInTypesClientServerTranslation(
             """
@@ -6773,8 +6975,12 @@ extension SnippetBasedReferenceTests {
             try componentsYAML.flatMap { componentsYAML in
                 try YAMLDecoder().decode(OpenAPI.Components.self, from: componentsYAML)
             } ?? OpenAPI.Components.noComponents
-        let (types, client, server) = try makeTranslators(components: components)
+        var (types, client, server) = try makeTranslators(components: components)
         let paths = try YAMLDecoder().decode(OpenAPI.PathItem.Map.self, from: pathsYAML)
+        let sharedMultipartSchemaNames = try types.parseSchemaNamesSharedWithMultipart(paths: paths)
+        types.sharedMultipartSchemaNames = sharedMultipartSchemaNames
+        client.sharedMultipartSchemaNames = sharedMultipartSchemaNames
+        server.sharedMultipartSchemaNames = sharedMultipartSchemaNames
         let document = OpenAPI.Document(
             openAPIVersion: .v3_1_0,
             info: .init(title: "Test", version: "1.0.0"),
@@ -6833,8 +7039,12 @@ extension SnippetBasedReferenceTests {
             try componentsYAML.flatMap { componentsYAML in
                 try YAMLDecoder().decode(OpenAPI.Components.self, from: componentsYAML)
             } ?? OpenAPI.Components.noComponents
-        let (types, client, server) = try makeTranslators(components: components)
+        var (types, client, server) = try makeTranslators(components: components)
         let paths = try YAMLDecoder().decode(OpenAPI.PathItem.Map.self, from: pathsYAML)
+        let sharedMultipartSchemaNames = try types.parseSchemaNamesSharedWithMultipart(paths: paths)
+        types.sharedMultipartSchemaNames = sharedMultipartSchemaNames
+        client.sharedMultipartSchemaNames = sharedMultipartSchemaNames
+        server.sharedMultipartSchemaNames = sharedMultipartSchemaNames
         let document = OpenAPI.Document(
             openAPIVersion: .v3_1_0,
             info: .init(title: "Test", version: "1.0.0"),

@@ -822,4 +822,47 @@ final class Test_Client: XCTestCase {
             XCTAssertNil(part)
         }
     }
+
+    func testUploadPetProfile_204_jsonAndMultipart() async throws {
+        let profile = Components.Schemas.PetProfile(pet: .init(id: 1, name: "Fluffz"), owner: .init(name: "Jane"))
+        let server = try TestClient(uploadPetProfileBlock: { input in
+            switch input.body {
+            case .json(let value): XCTAssertEqual(value, profile)
+            case .multipartForm(let parts):
+                var iterator = parts.makeAsyncIterator()
+                guard case .pet(let pet) = try await iterator.next() else {
+                    XCTFail("Unexpected part")
+                    return .undocumented(statusCode: 500, .init())
+                }
+                XCTAssertEqual(pet.payload.body, profile.pet)
+                guard case .owner(let owner) = try await iterator.next() else {
+                    XCTFail("Unexpected part")
+                    return .undocumented(statusCode: 500, .init())
+                }
+                XCTAssertEqual(owner.payload.body.name, profile.owner.name)
+                let end = try await iterator.next()
+                XCTAssertNil(end)
+            }
+            return .noContent
+        })
+        .configuredServer()
+        let handler = try server.uploadPetProfile
+        transport = .init { request, requestBody, baseURL, operationID in
+            try await handler(request, requestBody, .init())
+        }
+        let bodies: [Operations.UploadPetProfile.Input.Body] = [
+            .json(profile),
+            .multipartForm([
+                .pet(.init(payload: .init(body: profile.pet))),
+                .owner(.init(payload: .init(body: .init(name: profile.owner.name)))),
+            ]),
+        ]
+        for body in bodies {
+            let response = try await client.uploadPetProfile(body: body)
+            guard case .noContent = response else {
+                XCTFail("Unexpected response: \(response)")
+                return
+            }
+        }
+    }
 }

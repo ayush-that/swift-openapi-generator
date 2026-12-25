@@ -82,6 +82,46 @@ extension Components {
                 case kind
             }
         }
+        /// Used both as a JSON body and as a multipart body.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PetProfile`.
+        public struct PetProfile: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PetProfile/pet`.
+            public var pet: Components.Schemas.Pet
+            /// - Remark: Generated from `#/components/schemas/PetProfile/owner`.
+            public struct OwnerPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/PetProfile/owner/name`.
+                public var name: Swift.String
+                /// Creates a new `OwnerPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                public init(name: Swift.String) {
+                    self.name = name
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/PetProfile/owner`.
+            public var owner: Components.Schemas.PetProfile.OwnerPayload
+            /// Creates a new `PetProfile`.
+            ///
+            /// - Parameters:
+            ///   - pet:
+            ///   - owner:
+            public init(
+                pet: Components.Schemas.Pet,
+                owner: Components.Schemas.PetProfile.OwnerPayload
+            ) {
+                self.pet = pet
+                self.owner = owner
+            }
+            public enum CodingKeys: String, CodingKey {
+                case pet
+                case owner
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MixedAnyOf`.
         public struct MixedAnyOf: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/MixedAnyOf/value1`.

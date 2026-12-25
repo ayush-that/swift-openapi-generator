@@ -283,6 +283,21 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/MultipartDownloadTypedResponse'
+  /pets/profile:
+    post:
+      operationId: uploadPetProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PetProfile'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PetProfile'
+      responses:
+        '204':
+          description: Successfully uploaded the profile.
 components:
   headers:
     TracingHeader:
@@ -348,6 +363,22 @@ components:
           contentEncoding: base64
         kind:
           $ref: '#/components/schemas/PetKind'
+    PetProfile:
+      type: object
+      description: "Used both as a JSON body and as a multipart body."
+      properties:
+        pet:
+          $ref: '#/components/schemas/Pet'
+        owner:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+      required:
+        - pet
+        - owner
     MixedAnyOf:
       anyOf:
         - type: string

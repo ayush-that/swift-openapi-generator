@@ -19,25 +19,35 @@ struct MultiplexTranslator: TranslatorProtocol {
     func translate(parsedOpenAPI: ParsedOpenAPIRepresentation, config: Config, diagnostics: any DiagnosticCollector)
         throws -> StructuredSwiftRepresentation
     {
+        // Quiet, because the translator below emits the same diagnostics.
+        let sharedMultipartSchemaNames = try TypesFileTranslator(
+            config: config,
+            diagnostics: QuietDiagnosticCollector(),
+            components: parsedOpenAPI.components
+        )
+        .parseSchemaNamesSharedWithMultipart(paths: parsedOpenAPI.paths)
         let translator: any FileTranslator
         switch config.mode {
         case .types:
             translator = TypesFileTranslator(
                 config: config,
                 diagnostics: diagnostics,
-                components: parsedOpenAPI.components
+                components: parsedOpenAPI.components,
+                sharedMultipartSchemaNames: sharedMultipartSchemaNames
             )
         case .client:
             translator = ClientFileTranslator(
                 config: config,
                 diagnostics: diagnostics,
-                components: parsedOpenAPI.components
+                components: parsedOpenAPI.components,
+                sharedMultipartSchemaNames: sharedMultipartSchemaNames
             )
         case .server:
             translator = ServerFileTranslator(
                 config: config,
                 diagnostics: diagnostics,
-                components: parsedOpenAPI.components
+                components: parsedOpenAPI.components,
+                sharedMultipartSchemaNames: sharedMultipartSchemaNames
             )
         }
         return try translator.translateFile(parsedOpenAPI: parsedOpenAPI)

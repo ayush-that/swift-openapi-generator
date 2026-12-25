@@ -154,8 +154,8 @@ struct TypeMatcher {
         schema: UnresolvedSchema?,
         encoding: OrderedDictionary<String, OpenAPI.Content.Encoding>?
     ) -> OpenAPI.Reference<JSONSchema>? {
-        // If the schema is a ref AND no encoding is provided, we can reference the type.
-        // Otherwise, we must inline.
+        // If the schema is a ref AND no encoding is provided AND the schema is only used in multipart,
+        // we can reference the type. Otherwise, we must inline.
         guard let schema, encoding == nil || encoding!.isEmpty else { return nil }
 
         // we want to look under both OpenAPI.Reference and
@@ -163,7 +163,13 @@ struct TypeMatcher {
         // it:
         let unboxedSchema = schema.flattenToJsonSchema()
         switch unboxedSchema.value {
-        case let .reference(ref, _): return .init(ref)
+        case let .reference(ref, _):
+            if let name = ref.name, let componentKey = OpenAPI.ComponentKey(rawValue: name),
+                context.sharedMultipartSchemaNames.contains(componentKey)
+            {
+                return nil
+            }
+            return .init(ref)
         default: return nil
         }
     }
