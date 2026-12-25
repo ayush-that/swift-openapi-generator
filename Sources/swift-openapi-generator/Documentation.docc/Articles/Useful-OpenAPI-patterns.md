@@ -120,6 +120,8 @@ The returned binary body contains the raw events, and the stream can be split up
 
 See the `event-streams-*` client and server examples in <doc:Checking-out-an-example-project> to learn how to produce and consume these sequences.
 
+> Important: The request stays alive until you finish with the returned body. To learn how to limit its lifetime, check out <doc:Streaming-and-structured-concurrency>.
+
 ### Represent dates and times
 
 OpenAPI defines `date-time` as a standard format value for string schemas.

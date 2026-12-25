@@ -189,6 +189,7 @@ To generate the server stubs instead, replace `client` with `server`. The commen
 - <doc:Adding-openapi-and-swagger-ui-endpoints>
 - <doc:Practicing-spec-driven-API-development>
 - <doc:Useful-OpenAPI-patterns>
+- <doc:Streaming-and-structured-concurrency>
 - <doc:Supported-OpenAPI-features>
 
 ### Generator plugin and CLI
